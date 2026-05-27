@@ -1,0 +1,726 @@
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Serene — AI Mental Health Chatbot + DBMS</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0d1117; --surface:#161b22; --surface2:#1c2330; --border:#2a3441;
+  --text:#e6edf3; --muted:#8b949e; --accent:#7ee8a2; --accent2:#5bbdff;
+  --accent3:#f0a3ff; --warn:#ffb86c; --danger:#ff6b6b;
+  --mono:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── Top Nav ── */
+#nav{display:flex;align-items:center;gap:0;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+.nav-brand{padding:12px 20px;display:flex;align-items:center;gap:8px;border-right:1px solid var(--border)}
+.nav-brand span{font-family:'DM Serif Display',serif;font-size:1.1rem;color:var(--accent)}
+.nav-tabs{display:flex;gap:0;flex:1}
+.tab{padding:13px 18px;font-size:.78rem;font-family:var(--mono);color:var(--muted);cursor:pointer;border-right:1px solid var(--border);border-bottom:2px solid transparent;transition:all .2s;letter-spacing:.04em}
+.tab:hover{color:var(--text);background:var(--surface2)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);background:var(--bg)}
+.user-area{padding:8px 16px;margin-left:auto;border-left:1px solid var(--border);display:flex;align-items:center;gap:8px}
+#username-input{background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.8rem;padding:5px 10px;outline:none;width:130px}
+#username-input:focus{border-color:var(--accent)}
+.set-btn{background:var(--accent);color:#0d1117;border:none;border-radius:8px;padding:5px 10px;font-size:.75rem;font-family:var(--mono);cursor:pointer;font-weight:600}
+
+/* ── Main Content ── */
+#main{flex:1;min-height:0;overflow:hidden;display:flex}
+.page{display:none;width:100%;min-height:0;flex:1}
+.page.active{display:flex}
+
+/* ════════════════════════════════
+   CHAT PAGE
+════════════════════════════════ */
+#chat-page{flex-direction:row}
+#chat-panel{width:55%;display:flex;flex-direction:column;border-right:1px solid var(--border)}
+#msgs{flex:1;overflow-y:auto;padding:20px 18px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+#msgs::-webkit-scrollbar{width:4px}
+#msgs::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.msg{display:flex;gap:9px;animation:fadeUp .3s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.msg.user{flex-direction:row-reverse}
+.av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.av.bot{background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.av.user{background:var(--surface2);border:1px solid var(--border)}
+.bub{max-width:78%;padding:11px 15px;border-radius:14px;font-size:.87rem;line-height:1.65}
+.bub.bot{background:#162032;border:1px solid var(--border);border-top-left-radius:4px}
+.bub.user{background:#1f3045;border:1px solid #2c4a6a;border-top-right-radius:4px;color:#c9e1ff}
+.etag{display:inline-block;font-size:.62rem;font-family:var(--mono);padding:2px 7px;border-radius:10px;margin-bottom:5px;background:rgba(126,232,162,.1);border:1px solid rgba(126,232,162,.25);color:var(--accent)}
+.tip-box{margin-top:9px;padding:7px 11px;background:rgba(255,184,108,.08);border-left:3px solid var(--warn);border-radius:0 8px 8px 0;font-size:.78rem;color:#e8c88a}
+#inp-area{padding:14px 18px;border-top:1px solid var(--border);background:var(--surface);display:flex;gap:9px;align-items:flex-end}
+#inp-area textarea{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:11px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.87rem;padding:9px 13px;resize:none;outline:none;max-height:110px;min-height:40px}
+#inp-area textarea:focus{border-color:var(--accent)}
+#inp-area textarea::placeholder{color:var(--muted)}
+#send-btn{width:40px;height:40px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:11px;cursor:pointer;color:#0d1117;font-size:.9rem;flex-shrink:0}
+#send-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* ── Right: DB Stats Panel ── */
+#stats-panel{width:45%;overflow-y:auto;background:var(--surface);padding:16px}
+#stats-panel::-webkit-scrollbar{width:4px}
+#stats-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.stat-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}
+.stat-label{font-size:.65rem;font-family:var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.stat-num{font-size:1.8rem;font-weight:700;color:var(--accent);font-family:var(--mono)}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.alert-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:.8rem}
+.risk-badge{font-size:.65rem;font-family:var(--mono);padding:2px 7px;border-radius:10px}
+.risk-Critical{background:rgba(255,107,107,.2);color:#ff6b6b;border:1px solid #ff6b6b}
+.risk-High{background:rgba(255,184,108,.2);color:var(--warn);border:1px solid var(--warn)}
+.risk-Medium{background:rgba(240,163,255,.2);color:var(--accent3);border:1px solid var(--accent3)}
+.risk-Low{background:rgba(126,232,162,.2);color:var(--accent);border:1px solid var(--accent)}
+
+/* ── Welcome chips ── */
+#welcome{padding:30px 20px;text-align:center;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:10px}
+#welcome h2{font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--text)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}
+.chip{font-size:.73rem;padding:5px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;cursor:pointer;transition:all .2s;color:var(--muted)}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── Typing ── */
+.typing{display:flex;align-items:center;gap:4px;padding:9px 13px;background:#162032;border:1px solid var(--border);border-radius:14px;border-top-left-radius:4px;width:fit-content}
+.d{width:6px;height:6px;background:var(--accent);border-radius:50%;animation:db 1.2s infinite}
+.d:nth-child(2){animation-delay:.2s}.d:nth-child(3){animation-delay:.4s}
+@keyframes db{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-6px);opacity:1}}
+
+/* ════════════════════════════════
+   DB VIEWER PAGE
+════════════════════════════════ */
+#db-page::-webkit-scrollbar{width:6px}
+#db-page::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.db-header{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.db-title{font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--accent2)}
+.table-btn{font-size:.72rem;font-family:var(--mono);padding:5px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;cursor:pointer;color:var(--muted);transition:all .2s}
+.table-btn:hover,.table-btn.active{border-color:var(--accent2);color:var(--accent2);background:rgba(91,189,255,.08)}
+.db-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:.8rem}
+th{background:var(--surface2);color:var(--accent);padding:10px 12px;text-align:left;font-family:var(--mono);font-size:.7rem;letter-spacing:.05em;border-bottom:1px solid var(--border)}
+td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:.75rem}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.02)}
+.row-count{font-size:.7rem;color:var(--muted);font-family:var(--mono);margin-top:8px}
+
+/* ════════════════════════════════
+   CHAPTERS PAGE
+════════════════════════════════ */
+#chapters-page{
+  flex-direction:column;padding:20px;gap:16px;
+  flex:1;min-height:0;          /* proper flex-based height — makes overflow-y work */
+  overflow-y:auto;
+  box-sizing:border-box;
+}
+/* Chapters page scrollbar */
+#chapters-page::-webkit-scrollbar{width:6px}
+#chapters-page::-webkit-scrollbar-track{background:var(--surface)}
+#chapters-page::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+#chapters-page::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+
+#db-page{flex-direction:column;padding:20px;overflow-y:auto;flex:1;min-height:0;box-sizing:border-box}
+#db-page::-webkit-scrollbar{width:6px}
+#db-page::-webkit-scrollbar-track{background:var(--surface)}
+#db-page::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+#db-page::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+
+.ch-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:visible}
+.ch-header{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;background:var(--surface2);cursor:pointer;user-select:none;border-radius:12px 12px 0 0}
+.ch-title{font-size:.9rem;font-weight:600;color:var(--text)}
+.ch-badge{font-size:.65rem;font-family:var(--mono);padding:3px 9px;border-radius:10px;border:1px solid}
+.ch-body{padding:16px 18px;display:none}
+/* Subsection scroll — caps each open chapter body so it doesn't push everything off screen */
+.ch-body.open{
+  display:block;
+  max-height:460px;
+  overflow-y:auto;
+  border-radius:0 0 12px 12px;
+}
+.ch-body.open::-webkit-scrollbar{width:5px}
+.ch-body.open::-webkit-scrollbar-track{background:var(--surface)}
+.ch-body.open::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.ch-body.open::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+/* Normalization output is extra tall — give it its own taller scroll area */
+#norm-output{max-height:600px;overflow-y:auto;padding-right:4px}
+#norm-output::-webkit-scrollbar{width:5px}
+#norm-output::-webkit-scrollbar-track{background:var(--surface)}
+#norm-output::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+#norm-output::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+
+.run-btn{font-size:.75rem;font-family:var(--mono);padding:7px 16px;border:1px solid var(--accent);border-radius:8px;cursor:pointer;color:var(--accent);background:rgba(126,232,162,.08);transition:all .2s;margin-right:8px;margin-bottom:8px}
+.run-btn:hover{background:rgba(126,232,162,.18)}
+.run-btn.blue{border-color:var(--accent2);color:var(--accent2);background:rgba(91,189,255,.08)}
+.run-btn.purple{border-color:var(--accent3);color:var(--accent3);background:rgba(240,163,255,.08)}
+.run-btn.orange{border-color:var(--warn);color:var(--warn);background:rgba(255,184,108,.08)}
+.output-box{margin-top:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px;font-family:var(--mono);font-size:.75rem;color:#90e0a0;max-height:260px;overflow-y:auto;white-space:pre-wrap;display:none}
+.output-box.show{display:block}
+.output-box::-webkit-scrollbar{width:5px}
+.output-box::-webkit-scrollbar-track{background:var(--bg)}
+.output-box::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.output-box::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+.sql-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:var(--mono);font-size:.73rem;color:var(--accent2);margin-bottom:10px;white-space:pre;overflow-x:auto;max-height:160px;overflow-y:auto}
+.sql-box::-webkit-scrollbar{width:4px;height:4px}
+.sql-box::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.ch-desc{font-size:.83rem;color:var(--muted);line-height:1.6;margin-bottom:12px}
+.norm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.norm-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px}
+.norm-title{font-size:.7rem;font-family:var(--mono);color:var(--accent3);margin-bottom:6px;text-transform:uppercase}
+
+/* ── Spinner ── */
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin-left:8px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- ══ TOP NAV ══ -->
+<div id="nav">
+  <div class="nav-brand">
+    <span>🌿 Serene</span>
+    <span style="font-size:.7rem;color:var(--muted);font-family:var(--mono)">DBMS</span>
+  </div>
+  <div class="nav-tabs">
+    <div class="tab active" onclick="showPage('chat')">💬 Chat</div>
+    <div class="tab" onclick="showPage('db')">🗄️ DB Viewer</div>
+    <div class="tab" onclick="showPage('chapters')">📚 Chapters</div>
+  </div>
+  <div class="user-area">
+    <a href="https://supabase.com/dashboard" target="_blank"
+       style="font-size:.72rem;font-family:var(--mono);padding:5px 12px;background:rgba(91,189,255,.1);border:1px solid var(--accent2);border-radius:8px;color:var(--accent2);text-decoration:none;white-space:nowrap">
+      🔗 Supabase
+    </a>
+    <button onclick="resetDB()" style="font-size:.72rem;font-family:var(--mono);padding:5px 12px;background:rgba(255,107,107,.1);border:1px solid var(--danger);border-radius:8px;color:var(--danger);cursor:pointer;white-space:nowrap">
+      🗑 Reset DB
+    </button>
+    <input type="text" id="username-input" placeholder="Enter username…" value="Aarush">
+    <button class="set-btn" onclick="setUsername()">Set</button>
+  </div>
+</div>
+
+<!-- ══ MAIN ══ -->
+<div id="main">
+
+  <!-- ════════════════════════════
+       CHAT PAGE
+  ════════════════════════════ -->
+  <div id="chat-page" class="page active">
+    <div id="chat-panel">
+      <div id="msgs">
+        <div id="welcome">
+          <div style="font-size:2.8rem">🌿</div>
+          <h2>Hello, I'm Serene</h2>
+          <p style="font-size:.82rem;max-width:280px;line-height:1.6">A safe space powered by AI + DBMS. Every message is stored in Supabase.</p>
+          <div class="chips">
+            <div class="chip" onclick="quick('I feel very anxious about exams')">😰 Anxious</div>
+            <div class="chip" onclick="quick('I feel sad and empty')">😢 Sad</div>
+            <div class="chip" onclick="quick('I am really stressed')">📚 Stressed</div>
+            <div class="chip" onclick="quick('I feel so lonely')">😔 Lonely</div>
+            <div class="chip" onclick="quick('I am feeling calm today')">🌊 Calm</div>
+          </div>
+        </div>
+      </div>
+      <div id="inp-area">
+        <textarea id="txt" placeholder="Share what's on your mind…" rows="1"
+          onkeydown="onKey(event)" oninput="resize(this)"></textarea>
+        <button id="send-btn" onclick="sendMsg()">➤</button>
+      </div>
+    </div>
+
+    <div id="stats-panel">
+      <div id="db-setup-banner" style="display:none;padding:10px 12px;background:rgba(255,184,108,.1);border:1px solid var(--warn);border-radius:8px;font-size:.76rem;color:var(--warn);margin-bottom:12px;font-family:var(--mono)">
+        ⚠ Database not set up yet — go to 📚 Chapters → ⚙️ Database Setup → ▶ Run Full Setup
+      </div>
+      <div style="font-size:.68rem;font-family:var(--mono);color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px">📊 Database Stats</div>
+      <div class="stat-grid" id="stat-grid">
+        <div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-num" id="s-users">—</div></div>
+        <div class="stat-card"><div class="stat-label">Messages</div><div class="stat-num" id="s-msgs">—</div></div>
+        <div class="stat-card"><div class="stat-label">Emotions Detected</div><div class="stat-num" id="s-emotions">—</div></div>
+        <div class="stat-card"><div class="stat-label">High Risk Alerts</div><div class="stat-num" id="s-alerts" style="color:var(--danger)">—</div></div>
+      </div>
+      <div class="stat-card" style="margin-top:0">
+        <div class="stat-label">Top Emotions Detected</div>
+        <div id="top-emotions" style="margin-top:6px"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">⚠ Your Risk Alerts</div>
+        <div id="my-alerts" style="margin-top:6px;font-size:.78rem;color:var(--muted)">No alerts yet</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════
+       DB VIEWER PAGE
+  ════════════════════════════ -->
+  <div id="db-page" class="page">
+    <div class="db-header">
+      <span class="db-title">🗄️ Database Viewer</span>
+      <button class="table-btn active" onclick="viewTable('User',this)">User</button>
+      <button class="table-btn" onclick="viewTable('Chat',this)">Chat</button>
+      <button class="table-btn" onclick="viewTable('Emotion',this)">Emotion</button>
+      <button class="table-btn" onclick="viewTable('Risk_Alert',this)">Risk_Alert</button>
+      <button class="table-btn" onclick="viewTable('AI_Model',this)">AI_Model</button>
+      <button class="table-btn" onclick="viewTable('Training_Data',this)">Training_Data</button>
+      <button class="table-btn" onclick="viewTable('UserEmotionView',this)">View</button>
+    </div>
+    <div class="db-table-wrap">
+      <table id="db-table"><thead id="db-thead"></thead><tbody id="db-tbody"></tbody></table>
+    </div>
+    <div class="row-count" id="row-count"></div>
+  </div>
+
+  <!-- ════════════════════════════
+       CHAPTERS PAGE
+  ════════════════════════════ -->
+  <div id="chapters-page" class="page">
+
+    <!-- Setup Card -->
+    <div class="ch-card">
+      <div class="ch-header" onclick="toggle(this)">
+        <span class="ch-title">⚙️ Database Setup (Run This First)</span>
+        <span class="ch-badge" style="border-color:var(--accent);color:var(--accent)">SETUP</span>
+      </div>
+      <div class="ch-body open">
+        <p class="ch-desc">Creates all 6 tables, inserts sample data, creates view, trigger, and function. Run this before any chapter demo.</p>
+        <button class="run-btn" onclick="runChapter('/chapter/setup','POST','setup-out')">▶ Run Full Setup</button>
+        <button class="run-btn orange" onclick="runChapter('/chapter/reset','POST','setup-out')">🗑 Drop All Tables</button>
+        <div class="output-box" id="setup-out"></div>
+      </div>
+    </div>
+
+    <!-- Chapter 2 -->
+    <div class="ch-card">
+      <div class="ch-header" onclick="toggle(this)">
+        <span class="ch-title">📘 Chapter 2 — DDL & DML: Schema + Sample Data</span>
+        <span class="ch-badge" style="border-color:var(--accent2);color:var(--accent2)">CH.2</span>
+      </div>
+      <div class="ch-body">
+        <p class="ch-desc">CREATE TABLE, FOREIGN KEY, CHECK constraints, INSERT statements for all 6 tables.</p>
+        <div class="sql-box">CREATE TABLE "User" (
+  user_id   SERIAL PRIMARY KEY,
+  user_name VARCHAR(50) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE Chat (
+  chat_id  SERIAL PRIMARY KEY,
+  user_id  INT REFERENCES "User"(user_id),
+  message  TEXT,  sender VARCHAR(10),
+  timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);</div>
+        <button class="run-btn blue" onclick="runChapter('/chapter/2/ddl','GET','ch2-out')">▶ Run DDL</button>
+        <div class="output-box" id="ch2-out"></div>
+      </div>
+    </div>
+
+    <!-- Chapter 3.1 -->
+    <div class="ch-card">
+      <div class="ch-header" onclick="toggle(this)">
+        <span class="ch-title">📗 Chapter 3.1 — Aggregate Functions, Constraints, Sets</span>
+        <span class="ch-badge" style="border-color:var(--accent);color:var(--accent)">CH.3.1</span>
+      </div>
+      <div class="ch-body">
+        <p class="ch-desc">AVG, COUNT, MAX, MIN on emotion/model data. INTERSECT, UNION, EXCEPT on user tables.</p>
+        <div class="sql-box">-- Aggregate
+SELECT AVG(confidence_score) AS avg_confidence FROM Emotion;
+SELECT emotion_label, COUNT(*) FROM Emotion GROUP BY emotion_label;
+-- Sets
+SELECT user_id FROM Chat INTERSECT SELECT user_id FROM Risk_Alert;
+SELECT user_id FROM Chat EXCEPT SELECT user_id FROM Risk_Alert;</div>
+        <button class="run-btn" onclick="runChapter('/chapter/3/aggregates','GET','ch31-out')">▶ Aggregates</button>
+        <button class="run-btn" onclick="runChapter('/chapter/3/sets','GET','ch31-sets-out')">▶ Set Operations</button>
+        <div class="output-box" id="ch31-out"></div>
+        <div class="output-box" id="ch31-sets-out"></div>
+      </div>
+    </div>
+
+    <!-- Chapter 3.2 -->
+    <div class="ch-card">
+      <div class="ch-header" onclick="toggle(this)">
+        <span class="ch-title">📗 Chapter 3.2 — Subqueries, Joins, Views</span>
+        <span class="ch-badge" style="border-color:var(--accent3);color:var(--accent3)">CH.3.2</span>
+      </div>
+      <div class="ch-body">
+        <p class="ch-desc">IN/NOT EXISTS subqueries. INNER JOIN, LEFT JOIN, 3-table JOIN. UserEmotionView creation and query.</p>
+        <div class="sql-box">-- 3-table JOIN
+SELECT c.message, e.emotion_label, a.model_name
+FROM Chat c
+JOIN Emotion e ON c.chat_id = e.chat_id
+JOIN AI_Model a ON e.model_version = a.model_id;
+
+-- View
+CREATE VIEW UserEmotionView AS
+SELECT u.user_name, c.message, e.emotion_label
+FROM "User" u JOIN Chat c ON u.user_id = c.user_id
+JOIN Emotion e ON c.chat_id = e.chat_id;</div>
+        <button class="run-btn purple" onclick="runChapter('/chapter/3/subqueries','GET','ch32-sub-out')">▶ Subqueries</button>
+        <button class="run-btn purple" onclick="runChapter('/chapter/3/joins','GET','ch32-join-out')">▶ Joins</button>
+        <button class="run-btn purple" onclick="runChapter('/chapter/3/view','GET','ch32-view-out')">▶ Query View</button>
+        <div class="output-box" id="ch32-sub-out"></div>
+        <div class="output-box" id="ch32-join-out"></div>
+        <div class="output-box" id="ch32-view-out"></div>
+      </div>
+    </div>
+
+    <!-- Chapter 3.3 -->
+    <div class="ch-card">
+      <div class="ch-header" onclick="toggle(this)">
+        <span class="ch-title">📗 Chapter 3.3 — Triggers, Functions, Cursors</span>
+        <span class="ch-badge" style="border-color:var(--warn);color:var(--warn)">CH.3.3</span>
+      </div>
+      <div class="ch-body">
+        <p class="ch-desc">TRIGGER auto-inserts Risk_Alert when sad/suicidal with high confidence. PL/pgSQL FUNCTION returns dominant emotion. CURSOR iterates all emotion records.</p>
+        <div class="sql-box">-- Trigger (PL/pgSQL)
+CREATE OR REPLACE FUNCTION auto_risk_alert()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.emotion_label IN ('sad','suicidal')
+     AND NEW.confidence_score > 0.85 THEN
+    INSERT INTO Risk_Alert(user_id, risk_level, risk_score)
+    VALUES((SELECT user_id FROM Chat WHERE chat_id=NEW.chat_id),
+           'High', NEW.confidence_score);
+  END IF;
+  RETURN NEW;
+END; $$ LANGUAGE plpgsql;
+
+CREATE TRIGGER risk_trigger AFTER INSERT ON Emotion
+FOR EACH ROW EXECUTE FUNCTION auto_risk_alert();</div>
+        <button class="run-btn orange" onclick="runChapter('/chapter/3/cursor','GET','ch33-out')">▶ Run Cursor</button>
+        <div class="output-box" id="ch33-out"></div>
+      </div>
+    </div>
+
+    <!-- Chapter 4 -->
+    <div class="ch-card">
+      <div class="ch-header" onclick="toggle(this)">
+        <span class="ch-title">📙 Chapter 4 — Normalization (1NF → 5NF)</span>
+        <span class="ch-badge" style="border-color:var(--accent3);color:var(--accent3)">CH.4</span>
+      </div>
+      <div class="ch-body open">
+        <p class="ch-desc">Shows the unnormalized table and step-by-step normalization to 1NF, 2NF, 3NF, BCNF, 4NF, and 5NF with actual data in each table in Supabase.</p>
+        <button class="run-btn purple" id="norm-btn" onclick="loadNormalization()">▶ Load All Normal Forms</button>
+        <button class="run-btn" onclick="backfillNormalization()" style="border-color:#ffd700;color:#ffd700;background:rgba(255,215,0,.08)">🔄 Sync Existing Data → Norm Tables</button>
+        <div id="norm-loading" style="display:none;font-size:.78rem;color:var(--muted);font-family:var(--mono);margin-top:10px">⏳ Loading normalization tables from Supabase…</div>
+        <div id="norm-error" style="display:none;margin-top:10px;padding:10px;background:rgba(255,107,107,.1);border:1px solid var(--danger);border-radius:8px;font-size:.78rem;color:var(--danger);font-family:var(--mono)"></div>
+        <div id="norm-output" style="margin-top:12px"></div>
+      </div>
+    </div>
+
+    <!-- Chapter 5 -->
+    <div class="ch-card">
+      <div class="ch-header" onclick="toggle(this)">
+        <span class="ch-title">📕 Chapter 5 — Transactions & Concurrency Control</span>
+        <span class="ch-badge" style="border-color:var(--danger);color:var(--danger)">CH.5</span>
+      </div>
+      <div class="ch-body">
+        <p class="ch-desc">SAVEPOINT, COMMIT, ROLLBACK across 3 real transactions. Row-level locking with SELECT FOR UPDATE.</p>
+        <div class="sql-box">-- Transaction with SAVEPOINT + ROLLBACK
+START TRANSACTION;
+INSERT INTO "User"(user_name) VALUES('Test');
+SAVEPOINT after_user;
+INSERT INTO Emotion(..., confidence_score) VALUES(..., 1.5); -- ERROR!
+ROLLBACK TO SAVEPOINT after_user;
+INSERT INTO Emotion(..., confidence_score) VALUES(..., 0.87); -- OK
+COMMIT;</div>
+        <button class="run-btn orange" onclick="runChapter('/chapter/5/transactions','POST','ch5-out')">▶ Run 3 Transactions</button>
+        <button class="run-btn orange" onclick="runChapter('/chapter/5/concurrency','POST','ch5-lock-out')">▶ Concurrency (Row Lock)</button>
+        <div class="output-box" id="ch5-out"></div>
+        <div class="output-box" id="ch5-lock-out"></div>
+      </div>
+    </div>
+
+  </div><!-- /chapters-page -->
+</div><!-- /main -->
+
+<script>
+// ── Page switching ──────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(name+'-page').classList.add('active');
+  event.target.classList.add('active');
+  if(name==='db') viewTable('User', document.querySelector('.table-btn'));
+  if(name==='chat') loadStats();
+}
+
+// ── Username ─────────────────────────────────────────────────
+async function setUsername() {
+  const name = document.getElementById('username-input').value.trim();
+  if(!name) return;
+  await fetch('/set_username',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:name})});
+  document.getElementById('msgs').innerHTML='';
+  addWelcome();
+  loadStats();
+}
+
+// ── Chat ─────────────────────────────────────────────────────
+const msgs = document.getElementById('msgs');
+const txtEl = document.getElementById('txt');
+const sendBtn = document.getElementById('send-btn');
+
+function addWelcome(){
+  const d=document.createElement('div');d.id='welcome';
+  d.innerHTML=`<div style="font-size:2.8rem">🌿</div><h2>Hello, I'm Serene</h2>
+  <p style="font-size:.82rem;max-width:280px;line-height:1.6">Every message is stored in Supabase.</p>
+  <div class="chips">
+    <div class="chip" onclick="quick('I feel very anxious about exams')">😰 Anxious</div>
+    <div class="chip" onclick="quick('I feel sad and empty')">😢 Sad</div>
+    <div class="chip" onclick="quick('I am really stressed')">📚 Stressed</div>
+    <div class="chip" onclick="quick('I feel so lonely')">😔 Lonely</div>
+    <div class="chip" onclick="quick('I am feeling calm today')">🌊 Calm</div>
+  </div>`;
+  msgs.appendChild(d);
+}
+
+function hideWelcome(){const w=document.getElementById('welcome');if(w)w.remove();}
+
+function addMsg(role,text,data){
+  hideWelcome();
+  const wrap=document.createElement('div');wrap.className='msg '+role;
+  const av=document.createElement('div');av.className='av '+role;av.textContent=role==='bot'?'🌿':'🧑';
+  const bub=document.createElement('div');bub.className='bub '+role;
+  if(role==='bot'&&data){
+    const t=document.createElement('span');t.className='etag';t.textContent='🧠 '+data.emotion;bub.appendChild(t);bub.appendChild(document.createElement('br'));
+  }
+  bub.appendChild(Object.assign(document.createElement('span'),{textContent:text}));
+  if(role==='bot'&&data&&data.tip){
+    const tip=document.createElement('div');tip.className='tip-box';tip.textContent='💡 '+data.tip;bub.appendChild(tip);
+  }
+  wrap.appendChild(av);wrap.appendChild(bub);msgs.appendChild(wrap);
+  msgs.scrollTop=msgs.scrollHeight;
+}
+
+function showTyping(){
+  hideWelcome();
+  const w=document.createElement('div');w.className='msg bot';w.id='typing';
+  const av=document.createElement('div');av.className='av bot';av.textContent='🌿';
+  const i=document.createElement('div');i.className='typing';i.innerHTML='<div class="d"></div><div class="d"></div><div class="d"></div>';
+  w.appendChild(av);w.appendChild(i);msgs.appendChild(w);msgs.scrollTop=msgs.scrollHeight;
+}
+function removeTyping(){const t=document.getElementById('typing');if(t)t.remove();}
+
+async function sendMsg(){
+  const text=txtEl.value.trim();if(!text)return;
+  addMsg('user',text,null);
+  txtEl.value='';resize(txtEl);sendBtn.disabled=true;showTyping();
+  try{
+    const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});
+    const data=await res.json();
+    removeTyping();addMsg('bot',data.response||data.text,data);
+    loadStats();
+    if(data.alerts&&data.alerts.length){
+      const d=document.getElementById('my-alerts');
+      d.innerHTML=data.alerts.map(a=>`<div class="alert-row"><span>${new Date(a.timestamp).toLocaleString()}</span><span class="risk-badge risk-${a.risk_level}">${a.risk_level}</span></div>`).join('');
+    }
+  }catch(e){removeTyping();addMsg('bot','Something went wrong. Please try again.',null);}
+  finally{sendBtn.disabled=false;txtEl.focus();}
+}
+function quick(t){txtEl.value=t;sendMsg();}
+function onKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg();}}
+function resize(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,110)+'px';}
+
+// ── Stats ────────────────────────────────────────────────────
+async function loadStats(){
+  try{
+    const d=await(await fetch('/db/stats')).json();
+    document.getElementById('s-users').textContent=d.total_users||0;
+    document.getElementById('s-msgs').textContent=d.total_messages||0;
+    document.getElementById('s-emotions').textContent=d.total_emotions||0;
+    document.getElementById('s-alerts').textContent=d.high_risk_alerts||0;
+    if(d.top_emotions){
+      document.getElementById('top-emotions').innerHTML=d.top_emotions.length
+        ? d.top_emotions.map(e=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:.78rem"><span>${e.emotion_label}</span><span style="color:var(--accent);font-family:var(--mono)">${e.count}</span></div>`).join('')
+        : '<span style="color:var(--muted);font-size:.75rem">No data yet</span>';
+    }
+    // Show setup banner if DB not ready
+    const banner = document.getElementById('db-setup-banner');
+    if(banner) banner.style.display = d.db_ready ? 'none' : 'block';
+  }catch(e){}
+}
+loadStats();setInterval(loadStats,10000);
+
+// ── DB Viewer ─────────────────────────────────────────────────
+async function viewTable(name, btn){
+  document.querySelectorAll('.table-btn').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  const d=await(await fetch(`/db/table/${name}`)).json();
+  const rows=d.rows||[];
+  if(!rows.length){
+    document.getElementById('db-thead').innerHTML='<tr><th>No data</th></tr>';
+    document.getElementById('db-tbody').innerHTML='';
+    document.getElementById('row-count').textContent='0 rows';
+    return;
+  }
+  const cols=Object.keys(rows[0]);
+  document.getElementById('db-thead').innerHTML='<tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr>';
+  document.getElementById('db-tbody').innerHTML=rows.map(r=>
+    '<tr>'+cols.map(c=>`<td>${r[c]===null?'<span style="color:var(--muted)">NULL</span>':String(r[c]).substring(0,80)}</td>`).join('')+'</tr>'
+  ).join('');
+  document.getElementById('row-count').textContent=`${rows.length} rows shown`;
+}
+
+// ── Chapter runner ───────────────────────────────────────────
+async function runChapter(url, method, outId){
+  const box=document.getElementById(outId);
+  box.className='output-box show';
+  box.textContent='Running… ⏳';
+  try{
+    const res=await fetch(url,{method});
+    const data=await res.json();
+    box.textContent=JSON.stringify(data,null,2);
+  }catch(e){box.textContent='Error: '+e;}
+}
+
+// ── Normalization display ─────────────────────────────────────
+async function loadNormalization(){
+  const out     = document.getElementById('norm-output');
+  const loading = document.getElementById('norm-loading');
+  const errBox  = document.getElementById('norm-error');
+  const btn     = document.getElementById('norm-btn');
+
+  out.innerHTML = '';
+  errBox.style.display = 'none';
+  loading.style.display = 'block';
+  btn.disabled = true;
+  btn.textContent = '⏳ Loading…';
+
+  try {
+    const resp = await fetch('/chapter/4/normalization');
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+    const d = await resp.json();
+    if (d.error) throw new Error(d.error);
+
+    const stages = [
+      {key:'UnnormalizedChat',    label:'0NF — Unnormalized (Before Normalization)',  col:'#ff6b6b',
+       desc:'❌ Problem: Multiple values in one cell, all data in one table. Update anomaly: changing model accuracy requires updating every row.'},
+      {key:'Chat_1NF',            label:'1NF — First Normal Form (Atomic Values)',    col:'#ffb86c',
+       desc:'✅ Fixed: Each cell has one value. ❌ Still has partial dependency — user_name depends only on user_id, not the full key.'},
+      {key:'User_2NF',            label:'2NF — Second Normal Form (User Table)',      col:'#f0a3ff',
+       desc:'✅ Fixed partial dependency: user_name moved to its own table — depends only on user_id (its primary key).'},
+      {key:'Model_2NF',           label:'2NF — Second Normal Form (Model Table)',     col:'#f0a3ff',
+       desc:'✅ Fixed partial dependency: accuracy moved here — depends only on model_name, not on chat_id.'},
+      {key:'Chat_2NF',            label:'2NF — Second Normal Form (Chat Table)',      col:'#f0a3ff',
+       desc:'✅ Chat table now only has attributes that depend on the full composite key. ❌ Still has transitive: emotion → risk_level.'},
+      {key:'EmotionRisk_3NF',     label:'3NF — Third Normal Form (EmotionRisk Table)',col:'#5bbdff',
+       desc:'✅ Fixed transitive dependency: risk_level no longer depends on chat via emotion. Now stored once per emotion type.'},
+      {key:'Chat_3NF',            label:'3NF / BCNF — Chat Table (No Transitive Deps)',col:'#5bbdff',
+       desc:'✅ 3NF and BCNF achieved: every determinant is a superkey. No partial or transitive dependencies remain.'},
+      {key:'UserEmotion_4NF',     label:'4NF — Fourth Normal Form (UserEmotion)',     col:'#7ee8a2',
+       desc:'✅ Fixed multi-valued dependency: user→emotion stored separately from user→model so they are independent.'},
+      {key:'UserModel_4NF',       label:'4NF — Fourth Normal Form (UserModel)',       col:'#7ee8a2',
+       desc:'✅ user→model relationship stored separately. No multi-valued dependency remains.'},
+      {key:'UserEmotionModel_5NF',label:'5NF — Fifth Normal Form (Full Decomposition)','col':'#ffd700',
+       desc:'✅ 5NF: The ternary (user, emotion, model) relationship is fully decomposed. Can be reconstructed losslessly by joining the 4NF tables.'},
+    ];
+
+    let html = '';
+    for (const s of stages) {
+      const rows = d[s.key] || [];
+      if (!rows.length) {
+        html += `<div style="margin-bottom:10px;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-size:.75rem;color:var(--muted);font-family:var(--mono)">${s.label} — no data yet (run Setup first)</div>`;
+        continue;
+      }
+      const cols = Object.keys(rows[0]);
+      html += `<div style="margin-bottom:16px;border:1px solid var(--border);border-radius:10px;overflow:hidden">
+        <div style="padding:9px 14px;background:var(--surface2);border-bottom:1px solid var(--border)">
+          <div style="font-size:.72rem;font-family:var(--mono);font-weight:600;color:${s.col};margin-bottom:4px">${s.label}</div>
+          <div style="font-size:.75rem;color:var(--muted);line-height:1.5">${s.desc}</div>
+        </div>
+        <div style="overflow-x:auto">
+          <table style="width:100%">
+            <thead><tr>${cols.map(c=>`<th style="color:${s.col}">${c}</th>`).join('')}</tr></thead>
+            <tbody>${rows.map(r=>'<tr>'+cols.map(c=>`<td>${r[c]===null||r[c]===undefined?'<span style="color:var(--muted)">NULL</span>':String(r[c]).substring(0,60)}</td>`).join('')+'</tr>').join('')}</tbody>
+          </table>
+        </div>
+      </div>`;
+    }
+    out.innerHTML = html || '<p style="color:var(--muted);font-size:.8rem">No data found. Make sure Setup was run first.</p>';
+
+  } catch(e) {
+    errBox.style.display = 'block';
+    errBox.textContent = '❌ Error: ' + e.message + '\n\nMake sure you ran Full Setup first (⚙️ Database Setup → ▶ Run Full Setup)';
+    console.error('Normalization error:', e);
+  } finally {
+    loading.style.display = 'none';
+    btn.disabled = false;
+    btn.textContent = '↺ Reload Normal Forms';
+  }
+}
+
+// ── Reset DB ──────────────────────────────────────────────────
+async function resetDB(){
+  if(!confirm('This will DELETE all tables and data from Supabase.\n\nAre you sure?')) return;
+  const btn = event.target;
+  btn.textContent = '⏳ Resetting…';
+  btn.disabled = true;
+  try {
+    const r = await fetch('/chapter/reset', {method:'POST'});
+    const d = await r.json();
+    if(d.error) throw new Error(d.error);
+
+    // ── Clear stats panel ──
+    document.getElementById('s-users').textContent    = '0';
+    document.getElementById('s-msgs').textContent     = '0';
+    document.getElementById('s-emotions').textContent = '0';
+    document.getElementById('s-alerts').textContent   = '0';
+    document.getElementById('top-emotions').innerHTML = '<span style="color:var(--muted);font-size:.78rem">No data</span>';
+    document.getElementById('my-alerts').innerHTML    = '<span style="color:var(--muted)">No alerts</span>';
+
+    // ── Clear DB viewer ──
+    document.getElementById('db-thead').innerHTML = '<tr><th style="color:var(--muted)">Run Setup to create tables</th></tr>';
+    document.getElementById('db-tbody').innerHTML = '';
+    document.getElementById('row-count').textContent = '';
+
+    // ── Clear normalization output ──
+    document.getElementById('norm-output').innerHTML = '';
+    const normErr = document.getElementById('norm-error');
+    if(normErr) normErr.style.display = 'none';
+
+    // ── Clear all chapter output boxes ──
+    document.querySelectorAll('.output-box').forEach(b => {
+      b.textContent = '';
+      b.className = 'output-box';
+    });
+
+    // ── Show confirmation in setup output ──
+    const setupOut = document.getElementById('setup-out');
+    if(setupOut){
+      setupOut.className = 'output-box show';
+      setupOut.textContent = '✅ ' + (d.message || 'All tables dropped successfully.\n\nClick ▶ Run Full Setup to recreate everything.');
+    }
+
+    alert('✅ Database reset complete. Click ▶ Run Full Setup to recreate tables.');
+  } catch(e) {
+    alert('❌ Reset failed: ' + e.message);
+  } finally {
+    btn.textContent = '🗑 Reset DB';
+    btn.disabled = false;
+  }
+}
+
+// ── Backfill normalization ────────────────────────────────────
+async function backfillNormalization(){
+  const btn = event.target;
+  btn.textContent = '⏳ Syncing…';
+  btn.disabled = true;
+  try {
+    const r = await fetch('/chapter/4/backfill', {method:'POST'});
+    const d = await r.json();
+    if(d.error) throw new Error(d.error);
+    alert('✅ ' + d.message);
+    loadNormalization(); // reload display
+  } catch(e) {
+    alert('❌ Sync failed: ' + e.message);
+  } finally {
+    btn.textContent = '🔄 Sync Existing Data → Norm Tables';
+    btn.disabled = false;
+  }
+}
+function toggle(hdr){
+  const body=hdr.nextElementSibling;
+  body.classList.toggle('open');
+}
+</script>
+</body>
+</html>
+{% endraw %}
